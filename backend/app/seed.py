@@ -124,6 +124,8 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
   '置信度值': '诊断预测样例3',
   '负责人': '诊断预测样例3',
   '附注': '诊断预测样例3'}],
+    # 差异复核单是跨预测/人工研判的流程模块，场景单据全部由运维员对照流程创建。
+    "diff_review": [],
     "review": [{'id': 1,
   'status': '草稿',
   'pending': True,

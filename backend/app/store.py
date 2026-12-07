@@ -38,9 +38,11 @@ class Store:
             token = self.active.set((db, module, records))
             try:
                 yield
+                # UPSERT：新增的领域模块（如差异复核单）即使没有种子行也能落库。
                 db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
+                    "INSERT INTO modules (name, records) VALUES (?, ?) "
+                    "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                    (module, json.dumps(records, ensure_ascii=False)),
                 )
             finally:
                 self.active.reset(token)

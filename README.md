@@ -53,8 +53,9 @@ npm run dev
 | 设备台账 | `device` | 设备 | 设备编号、设备名称、设备类型 |
 | 运行参数 | `parameter` | 参数 | 参数编号、参数名称、当前数值 |
 | 诊断模型 | `model` | 模型 | 模型版本、训练日期、准确率值 |
-| 诊断预测 | `prediction` | 预测 | 预测编号、设备编号、预测故障 |
+| 诊断预测 | `prediction` | 预测 | 预测编号、设备编号、预测故障、置信度值、分类依据 |
 | 人工研判 | `review` | 研判 | 研判编号、原预测项、研判意见 |
+| 差异复核单 | `diff_review` | 差异复核单 | 复核单号、设备编号、预测A/B编号、送审号、核对依据、签字结论 |
 | 维修记录 | `repair_log` | 维修记录 | 记录编号、故障类型、报修时间 |
 | 传感器校准 | `sensor` | 传感器 | 传感器编号、安装位置、校准日期 |
 | 趋势分析 | `trend` | 趋势 | 趋势编号、参数编号、变化方向 |
@@ -70,6 +71,46 @@ npm run dev
 | 检修计划 | `plan` | 计划 | 计划编号、设备编号、计划日期 |
 | 可靠性指标 | `mtbf` | 可靠性 | 指标编号、MTBF值、MTTR值 |
 | 诊断审计 | `audit` | 审计 | 审计编号、诊断时间、模型版本 |
+
+## 差异复核单流程（同设备两笔预测对照）
+
+诊断预测页提供「两笔预测对照核对（差异复核入口）」（路由 `/prediction/compare`）：
+运维员选择同一台设备的两笔预测，并排核对置信度与分类依据的共同项/独有项，
+勾选确认「那一对分类依据」后生成差异复核单（模块 `diff_review`，导航「差异复核单」，路由 `/diff_review`）。
+
+领域不变量（均在 `app/services/diff_review.py` 与 `app/services/prediction.py` 内强制）：
+
+- 差异单只能关联**同一台设备**的两笔预测，跨设备建单/对照直接拒绝。
+- 运维员核对的依据冻结为核对快照；送审包与工程师签字都绑定该快照。
+  之后预测被「重新推断」更正依据（例如 P18 由「绝缘」更正为「润滑不良」），
+  刷新或按原送审号重投都不会把未核对的新依据带入该次签字；
+  签字引用必须命中核对对且同时覆盖两笔预测。
+- 送审生成唯一送审号并由模拟受理通道即时给出「送审受理答复」；
+  通道可通过 `POST /api/diff_review/gateway/disconnect|connect` 断开/恢复。
+  断开后按原送审号重试是幂等的，一笔送审只留下一个可继续办理的结果。
+- 工程师在差异单上「领取」后签字，结论与当时两笔材料快照一并归档，
+  可经 `GET /api/diff_review/tickets/{id}` 回查，并同步生成 `review` 模块的 `REVI-D<单号>` 研判记录。
+
+专用接口（通用资源路由 `/api/{module}` 仍保留列表/详情/登记/动作）：
+
+```text
+GET  /api/diff_review/options                 # 设备清单与预测材料摘要
+GET  /api/diff_review/compare?a=P17&b=P18      # 两笔预测对照（置信度/依据差异）
+POST /api/diff_review/tickets                  # 建单（可同时带 checked_basis 完成核对）
+GET  /api/diff_review/tickets/{id}             # 单据 + 原送审号办理核查
+POST /api/diff_review/tickets/{id}/check       # 运维员核对/重新核对
+POST /api/diff_review/tickets/{id}/submit      # 发起送审（可带 submission_no 幂等重试）
+POST /api/diff_review/tickets/{id}/retry       # 按原送审号重试
+POST /api/diff_review/tickets/{id}/claim      # 工程师领取
+POST /api/diff_review/tickets/{id}/sign       # 签字（conclusion + citations）
+GET  /api/diff_review/tickets/{id}/handlability
+GET/POST /api/diff_review/gateway              # 受理答复通道状态/控制
+POST /api/prediction/reinfer-code/{code}       # 触发某笔预测重新推断（可带新分类依据）
+```
+
+端到端场景核验脚本：`python3 scripts/verify_diff_flow.py http://127.0.0.1:8000`
+（覆盖 P17/P18、置信度 1/0.5、绝缘独有、润滑不良更正、断链幂等、签字绑定与回查的 71 项断言）；
+服务层回归测试：`backend/tests/test_diff_review.py`。
 
 ## 约定
 

@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 动作附带的结构化参数（如核对依据、签字引用、重新推断的新依据）。
+    values: dict[str, Any] = Field(default_factory=dict)

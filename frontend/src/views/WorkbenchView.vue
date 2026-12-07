@@ -6,6 +6,24 @@
         <p class="page-desc">{{ meta.desc }}</p>
       </div>
       <div class="page-actions">
+        <button
+          v-if="meta.key === 'prediction'"
+          class="btn primary"
+          data-testid="prediction-compare-entry"
+          type="button"
+          @click="goPredictionCompare"
+        >
+          两笔预测对照核对（差异复核入口）
+        </button>
+        <button
+          v-if="meta.key === 'review'"
+          class="btn primary"
+          data-testid="review-diff-entry"
+          type="button"
+          @click="goDiffReview"
+        >
+          打开差异复核单（人工研判）
+        </button>
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
@@ -95,6 +113,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import {
   createEntry,
@@ -106,7 +125,16 @@ import {
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
+const router = useRouter()
 const meta = moduleMeta(props.moduleKey)
+
+function goPredictionCompare() {
+  void router.push('/prediction/compare')
+}
+
+function goDiffReview() {
+  void router.push({ path: '/diff_review', query: { mode: 'review' } })
+}
 const rows = ref<EntryRow[]>([])
 const total = ref(0)
 const errorMessage = ref('')

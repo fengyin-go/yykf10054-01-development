@@ -94,5 +94,10 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    entry, message = service.run_action(
+        entry_id, payload.action.strip(), payload.values or {}
+    )
+    if entry is not None:
+        # 事务已经提交，这里可以安全做跨模块联动（如差异单同步到人工研判）。
+        service.after_action_commit(entry, payload.action.strip(), payload.values or {})
     return ActionResult(ok=entry is not None, message=message, entry=entry)
